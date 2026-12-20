@@ -216,9 +216,9 @@ return view.extend({
 			"</a>",
 		);
 		// Single source of truth for every supported DNS mode: value, dropdown
-		// label, and the platform predicate that enables it. Both the
-		// "not supported" notes and the dropdown values below are driven from
-		// this list, so adding a mode is a one-line change.
+		// label, and the platform predicate that enables it. The dropdown
+		// below (enabled and disabled entries alike) is driven from this
+		// list, so adding a mode is a one-line change.
 		var dnsModes = [
 			{
 				value: "dnsmasq.addnhosts",
@@ -291,16 +291,6 @@ return view.extend({
 				},
 			},
 		];
-		dnsModes.forEach(function (m) {
-			if (!m.supported(reply.platform)) {
-				text +=
-					"<br />" +
-					_("Please note that %s is not supported on this system.").format(
-						"<i>" + m.value + "</i>",
-					);
-			}
-		});
-
 		o = s1.taboption(
 			"tab_basic",
 			form.ListValue,
@@ -308,11 +298,27 @@ return view.extend({
 			_("DNS Service"),
 			text,
 		);
+		// Unsupported modes are still listed, but disabled and annotated, so
+		// users can see what becomes available by installing the resolver.
+		var unsupportedModes = [];
 		dnsModes.forEach(function (m) {
 			if (m.supported(reply.platform)) {
 				o.value(m.value, m.label);
+			} else {
+				unsupportedModes.push(m.value);
+				o.value(
+					m.value,
+					_("%s (not supported on this system)").format(m.label),
+				);
 			}
 		});
+		o.renderWidget = function (/* ... */) {
+			var node = form.ListValue.prototype.renderWidget.apply(this, arguments);
+			node.querySelectorAll("option").forEach(function (opt) {
+				if (unsupportedModes.indexOf(opt.value) >= 0) opt.disabled = true;
+			});
+			return node;
+		};
 		o.default = "dnsmasq.servers";
 
 		o = s1.taboption(
