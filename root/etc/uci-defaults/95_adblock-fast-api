@@ -28,5 +28,4 @@ if grep -q '^adblock-fast-api:' /etc/passwd; then
 	printf '%s\n%s\n' "$_token" "$_token" | passwd adblock-fast-api >/dev/null 2>&1
 fi
 
-[ -x /etc/init.d/rpcd ] && /etc/init.d/rpcd reload
 exit 0
