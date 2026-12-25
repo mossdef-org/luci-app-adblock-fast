@@ -1,5 +1,4 @@
 #!/bin/sh
-rm -rf /var/luci-modulecache/; rm -f /var/luci-indexcache;
 
 # The cron schedule is no longer mirrored into UCI (the crontab is its sole
 # source of truth). Drop any stale auto_update_* keys left by older versions
@@ -14,5 +13,4 @@ for opt in auto_update_enabled auto_update_mode auto_update_minute \
 done
 [ "$adbf_changed" = 1 ] && uci commit adblock-fast
 
-[ -x /etc/init.d/rpcd ] && /etc/init.d/rpcd reload;
 exit 0
