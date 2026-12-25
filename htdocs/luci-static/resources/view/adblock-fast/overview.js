@@ -300,9 +300,14 @@ return view.extend({
 		);
 		// Unsupported modes are still listed, but disabled and annotated, so
 		// users can see what becomes available by installing the resolver.
+		// A stored mode which is unsupported is replaced with the default one,
+		// or the first supported one if the default is unsupported as well; the
+		// config only changes when the user saves.
+		var supportedModes = [];
 		var unsupportedModes = [];
 		dnsModes.forEach(function (m) {
 			if (m.supported(reply.platform)) {
+				supportedModes.push(m.value);
 				o.value(m.value, m.label);
 			} else {
 				unsupportedModes.push(m.value);
@@ -312,8 +317,19 @@ return view.extend({
 				);
 			}
 		});
-		o.renderWidget = function (/* ... */) {
-			var node = form.ListValue.prototype.renderWidget.apply(this, arguments);
+		o.renderWidget = function (section_id, option_index, cfgvalue) {
+			var value = cfgvalue != null ? cfgvalue : this.default;
+			if (supportedModes.length && unsupportedModes.indexOf(value) >= 0)
+				value =
+					supportedModes.indexOf(this.default) >= 0
+						? this.default
+						: supportedModes[0];
+			var node = form.ListValue.prototype.renderWidget.call(
+				this,
+				section_id,
+				option_index,
+				value,
+			);
 			node.querySelectorAll("option").forEach(function (opt) {
 				if (unsupportedModes.indexOf(opt.value) >= 0) opt.disabled = true;
 			});
