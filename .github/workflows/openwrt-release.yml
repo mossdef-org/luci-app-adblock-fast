@@ -5,7 +5,7 @@ name: Build OpenWrt Package
 on:
   push:
     branches:
-      - main
+      - '1.2.4'
   workflow_dispatch:
 
 jobs:
@@ -179,6 +179,9 @@ jobs:
             ./release-assets/**/*.apk
           draft: false
           prerelease: false
+          # Never mark a maintenance release as Latest: repo.mossdef.org publishes
+          # whichever release GitHub considers Latest.
+          make_latest: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: 🧹 Prune stale release assets
