@@ -2,7 +2,7 @@ name: "ESLint"
 
 on:
   push:
-    branches: ["main"]
+    branches: ["1.2.5"]
     paths:
       - '**/*.js'
       - '**/*.json'
@@ -10,7 +10,7 @@ on:
       - '.github/eslint.config.mjs'
 
   pull_request:
-    branches: ["main"]
+    branches: ["1.2.5"]
     paths:
       - '**/*.js'
       - '**/*.json'
