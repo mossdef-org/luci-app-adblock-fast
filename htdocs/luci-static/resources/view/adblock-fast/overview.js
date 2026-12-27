@@ -179,6 +179,8 @@ return view.extend({
 		// Parse cron entry into virtual config values
 		var cronConfig = this.parseCronEntry(reply.cronEntry);
 		cronConfig.auto_update_enabled = reply.cronStatus.auto_update_enabled ? "1" : "0";
+		this._cronConfig = cronConfig;
+		this._appliedCron = Object.assign({}, cronConfig);
 
 		var queryLogData =
 			(data[5] && data[5][pkg.Name]) || {};
@@ -1169,45 +1171,44 @@ return view.extend({
 		return schedule;
 	},
 
-	handleSaveApply: function (ev, mode) {
-		var self = this, map = this._map, hasUciChanges = false;
-		// Capture the schedule from the live form BEFORE handleSave(), which
-		// re-renders the map and resets the virtual auto_update_* widgets back to
-		// their cfgvalue (the crontab state parsed at page load). Reading them
-		// after the save/apply would send those stale values to syncCron, so the
-		// user's schedule change is silently lost (issue #8882).
-		var schedule = self.collectSchedule(map);
-		return this.handleSave(ev)
-			.then(function () {
-				return uci.changes();
-			})
-			.then(function (changes) {
-				hasUciChanges = Object.keys(changes).some(function (config) {
-					return Array.isArray(changes[config]) && changes[config].length > 0;
-				});
-				// The schedule fields are virtual and never create UCI changes. Avoid
-				// calling LuCI's apply endpoint for a schedule-only save, otherwise it
-				// displays the misleading "There are no changes to apply" notice.
-				if (hasUciChanges)
-					ui.changes.apply(mode == "0");
+	handleSave: async function (ev) {
+		// Save redraws these virtual fields from cronConfig, not UCI.
+		var schedule = this.collectSchedule(this._map);
+		var previous = Object.assign({}, this._cronConfig);
+		Object.assign(this._cronConfig, schedule);
 
-				return L.resolveDefault(
-					adb.syncCron(pkg.Name, null, schedule),
-					false,
-				);
-			})
-			.then(function (result) {
-				if (result === false) {
-					ui.addNotification(
-						null,
-						E("p", {}, _("Failed to update cron schedule.")),
-					);
-				}
-				else if (!hasUciChanges) {
-					// Re-read the crontab source of truth so the virtual fields show the
-					// newly saved schedule without requiring a manual browser refresh.
-					window.location.reload();
-				}
-			});
+		try {
+			await this.super("handleSave", [ev]);
+		} catch (err) {
+			Object.assign(this._cronConfig, previous);
+			throw err;
+		}
+
+		return schedule;
+	},
+
+	handleReset: function (ev) {
+		Object.assign(this._cronConfig, this._appliedCron);
+		return this.super("handleReset", [ev]);
+	},
+
+	handleSaveApply: async function (ev, mode) {
+		var schedule = await this.handleSave(ev);
+
+		// The schedule fields are virtual and never create UCI changes. Avoid
+		// calling LuCI's apply endpoint for a schedule-only save, otherwise it
+		// displays the misleading "There are no changes to apply" notice.
+		var changes = await uci.changes();
+		if (Object.values(changes).some((c) => Array.isArray(c) && c.length > 0))
+			await ui.changes.apply(mode == "0");
+
+		var result = await L.resolveDefault(
+			adb.syncCron(pkg.Name, undefined, schedule),
+			false,
+		);
+		if (result === false)
+			ui.addNotification(null, E("p", {}, _("Failed to update cron schedule.")));
+		else
+			Object.assign(this._appliedCron, schedule);
 	},
 });
