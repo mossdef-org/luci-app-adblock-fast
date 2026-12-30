@@ -83,12 +83,23 @@ jobs:
           # immune to <ver>-SNAPSHOT mirror churn (rotated/truncated tarballs →
           # sha256 mismatch). Bump these when a new point release ships.
           case "${{ matrix.version }}" in
-            openwrt-25.12) SDK_VERSION="25.12.5" ;;
-            openwrt-24.10) SDK_VERSION="24.10.7" ;;
+            openwrt-25.12) SDK_VERSION="25.12.7" ;;
+            openwrt-24.10) SDK_VERSION="24.10.8" ;;
             snapshots)     SDK_VERSION="SNAPSHOT" ;;
             *)             SDK_VERSION="${{ matrix.version }}" ;;
           esac
           echo "ARCH=${{ matrix.target }}-${SDK_VERSION}" >> "$GITHUB_ENV"
+
+      - name: 🌐 Set the SDK download URL
+        # The SDK images up to 24.10.8 and 25.12.6 download the SDK from
+        # mirror-03.infra.openwrt.org, which now answers 401. The setup.sh in
+        # the image prefers UPSTREAM_URL, but the action does not pass it on,
+        # so set it in the image which the action builds.
+        run: |
+          sed -i '/^FROM /a ENV UPSTREAM_URL=https://downloads.openwrt.org' \
+            "${RUNNER_WORKSPACE}/../_actions/openwrt/gh-action-sdk/v8/Dockerfile"
+          grep -q '^ENV UPSTREAM_URL=' \
+            "${RUNNER_WORKSPACE}/../_actions/openwrt/gh-action-sdk/v8/Dockerfile"
 
       - name: 🏗️ Build with OpenWrt SDK
         uses: openwrt/gh-action-sdk@v8
