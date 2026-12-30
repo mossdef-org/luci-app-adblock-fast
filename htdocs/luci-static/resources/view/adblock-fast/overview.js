@@ -536,7 +536,7 @@ return view.extend({
 		o.value("1", _("Enable"));
 		o.default = "0";
 		// Virtual field: displayed from parsed cron data and submitted to the
-		// backend via syncCron (see handleSaveApply); never written to UCI.
+		// backend via syncCron (see handleSave); never written to UCI.
 		o.write = o.remove = function () {};
 		o.cfgvalue = function (section_id) {
 			return cronConfig.auto_update_enabled;
@@ -557,7 +557,7 @@ return view.extend({
 		o.default = "daily";
 		o.depends("auto_update_enabled", "1");
 		// Virtual field: displayed from parsed cron data and submitted to the
-		// backend via syncCron (see handleSaveApply); never written to UCI.
+		// backend via syncCron (see handleSave); never written to UCI.
 		o.write = o.remove = function () {};
 		o.cfgvalue = function (section_id) {
 			return cronConfig.auto_update_mode;
@@ -576,7 +576,7 @@ return view.extend({
 		o.default = "3";
 		o.depends({ auto_update_enabled: "1", auto_update_mode: "every_n_days" });
 		// Virtual field: displayed from parsed cron data and submitted to the
-		// backend via syncCron (see handleSaveApply); never written to UCI.
+		// backend via syncCron (see handleSave); never written to UCI.
 		o.write = o.remove = function () {};
 		o.cfgvalue = function (section_id) {
 			return cronConfig.auto_update_every_ndays;
@@ -595,7 +595,7 @@ return view.extend({
 		o.default = "6";
 		o.depends({ auto_update_enabled: "1", auto_update_mode: "every_n_hours" });
 		// Virtual field: displayed from parsed cron data and submitted to the
-		// backend via syncCron (see handleSaveApply); never written to UCI.
+		// backend via syncCron (see handleSave); never written to UCI.
 		o.write = o.remove = function () {};
 		o.cfgvalue = function (section_id) {
 			return cronConfig.auto_update_every_nhours;
@@ -618,7 +618,7 @@ return view.extend({
 		o.default = "0";
 		o.depends({ auto_update_enabled: "1", auto_update_mode: "weekly" });
 		// Virtual field: displayed from parsed cron data and submitted to the
-		// backend via syncCron (see handleSaveApply); never written to UCI.
+		// backend via syncCron (see handleSave); never written to UCI.
 		o.write = o.remove = function () {};
 		o.cfgvalue = function (section_id) {
 			return cronConfig.auto_update_weekday;
@@ -637,7 +637,7 @@ return view.extend({
 		o.default = "1";
 		o.depends({ auto_update_enabled: "1", auto_update_mode: "monthly" });
 		// Virtual field: displayed from parsed cron data and submitted to the
-		// backend via syncCron (see handleSaveApply); never written to UCI.
+		// backend via syncCron (see handleSave); never written to UCI.
 		o.write = o.remove = function () {};
 		o.cfgvalue = function (section_id) {
 			return cronConfig.auto_update_monthday;
@@ -660,7 +660,7 @@ return view.extend({
 		o.depends({ auto_update_enabled: "1", auto_update_mode: "monthly" });
 		o.depends({ auto_update_enabled: "1", auto_update_mode: "every_n_days" });
 		// Virtual field: displayed from parsed cron data and submitted to the
-		// backend via syncCron (see handleSaveApply); never written to UCI.
+		// backend via syncCron (see handleSave); never written to UCI.
 		o.write = o.remove = function () {};
 		o.cfgvalue = function (section_id) {
 			return cronConfig.auto_update_hour;
@@ -682,7 +682,7 @@ return view.extend({
 		o.default = "0";
 		o.depends("auto_update_enabled", "1");
 		// Virtual field: displayed from parsed cron data and submitted to the
-		// backend via syncCron (see handleSaveApply); never written to UCI.
+		// backend via syncCron (see handleSave); never written to UCI.
 		o.write = o.remove = function () {};
 		o.cfgvalue = function (section_id) {
 			return cronConfig.auto_update_minute;
@@ -1144,7 +1144,7 @@ return view.extend({
 	},
 
 	// The schedule (auto_update_*) is NOT stored in UCI — the crontab is its
-	// sole source of truth. On apply we collect the schedule from the form and
+	// sole source of truth. On save we collect the schedule from the form and
 	// send it as discrete, server-validated fields to syncCron, which renders
 	// the crontab. No cron-line string is built in the browser, and no schedule
 	// write touches UCI (so a schedule change never triggers an adbf reload).
@@ -1184,23 +1184,12 @@ return view.extend({
 			throw err;
 		}
 
-		return schedule;
-	},
-
-	handleReset: function (ev) {
-		Object.assign(this._cronConfig, this._appliedCron);
-		return this.super("handleReset", [ev]);
-	},
-
-	handleSaveApply: async function (ev, mode) {
-		var schedule = await this.handleSave(ev);
-
-		// The schedule fields are virtual and never create UCI changes. Avoid
-		// calling LuCI's apply endpoint for a schedule-only save, otherwise it
-		// displays the misleading "There are no changes to apply" notice.
-		var changes = await uci.changes();
-		if (Object.values(changes).some((c) => Array.isArray(c) && c.length > 0))
-			await ui.changes.apply(mode == "0");
+		// The schedule creates no UCI change, so nothing would write it later if
+		// the user applies from the unsaved changes dialog or leaves the page.
+		// Skip an unchanged one, so that saving other options keeps the crontab.
+		var applied = this._appliedCron;
+		if (Object.keys(schedule).every((key) => schedule[key] === applied[key]))
+			return;
 
 		var result = await L.resolveDefault(
 			adb.syncCron(pkg.Name, undefined, schedule),
@@ -1209,6 +1198,22 @@ return view.extend({
 		if (result === false)
 			ui.addNotification(null, E("p", {}, _("Failed to update cron schedule.")));
 		else
-			Object.assign(this._appliedCron, schedule);
+			Object.assign(applied, schedule);
+	},
+
+	handleReset: function (ev) {
+		Object.assign(this._cronConfig, this._appliedCron);
+		return this.super("handleReset", [ev]);
+	},
+
+	handleSaveApply: async function (ev, mode) {
+		await this.handleSave(ev);
+
+		// The schedule fields are virtual and never create UCI changes. Avoid
+		// calling LuCI's apply endpoint for a schedule-only save, otherwise it
+		// displays the misleading "There are no changes to apply" notice.
+		var changes = await uci.changes();
+		if (Object.values(changes).some((c) => Array.isArray(c) && c.length > 0))
+			await ui.changes.apply(mode == "0");
 	},
 });
