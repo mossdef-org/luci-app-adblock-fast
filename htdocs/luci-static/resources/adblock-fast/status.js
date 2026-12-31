@@ -519,7 +519,7 @@ var status = baseclass.extend({
 				if (reply.status.status === "statusSuccess") {
 					detailsText += _("Blocking %s domains (with %s).").format(
 						reply.status.entries,
-						reply.status.dns,
+						pkg.escapeInfo(reply.status.dns),
 					);
 					if (reply.status.outputGzipExists) {
 						detailsText += "<br />" + _("Compressed cache file created.");
@@ -527,7 +527,7 @@ var status = baseclass.extend({
 					if (reply.status.force_dns_active) {
 						detailsText += "<br />" + _("Force DNS ports:");
 						reply.status.force_dns_ports.forEach((element) => {
-							detailsText += " " + element;
+							detailsText += " " + pkg.escapeInfo(element);
 						});
 						detailsText += ".";
 					}
